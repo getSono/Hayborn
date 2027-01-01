@@ -109,16 +109,11 @@ METHOD_DIRCHECK   = \
 	
 # Function to package the application
 METHOD_PACKAGE = \
-	if [ '$(TROLLSTORE_JIT_ENT)' == '1' ]; then \
-		IPA_SUFFIX="-trollstore.tipa"; \
-	else \
-		IPA_SUFFIX=".ipa"; \
-	fi; \
 	if [ '$(SLIMMED_ONLY)' = '0' ]; then \
-		zip --symlinks -r $(OUTPUTDIR)/com.hayborn.launcher-$(VERSION)-$(PLATFORM_NAME)$$IPA_SUFFIX Payload; \
+		zip --symlinks -r $(OUTPUTDIR)/com.hayborn.launcher-$(VERSION)-$(PLATFORM_NAME).ipa Payload; \
 	fi; \
 	if [ '$(SLIMMED)' = '1' ] || [ '$(SLIMMED_ONLY)' = '1' ]; then \
-		zip --symlinks -r $(OUTPUTDIR)/com.hayborn.launcher.slimmed-$(VERSION)-$(PLATFORM_NAME)$$IPA_SUFFIX Payload --exclude='Payload/Hayborn.app/java_runtimes/*'; \
+		zip --symlinks -r $(OUTPUTDIR)/com.hayborn.launcher.slimmed-$(VERSION)-$(PLATFORM_NAME).ipa Payload --exclude='Payload/Hayborn.app/java_runtimes/*'; \
 	fi
 
 # Function to download and unpack Java runtimes.
@@ -323,11 +318,7 @@ payload: native dep_mg java jre assets
 		cp -R $(OUTPUTDIR)/java_runtimes $(OUTPUTDIR)/Payload/Hayborn.app; \
 	fi
 	ldid -S $(OUTPUTDIR)/Payload/Hayborn.app; \
-	if [ '$(TROLLSTORE_JIT_ENT)' == '1' ]; then \
-		ldid -S$(SOURCEDIR)/entitlements.trollstore.xml $(OUTPUTDIR)/Payload/Hayborn.app/Hayborn; \
-	else \
-		ldid -S$(SOURCEDIR)/entitlements.sideload.xml $(OUTPUTDIR)/Payload/Hayborn.app/Hayborn; \
-	fi
+	ldid -S$(SOURCEDIR)/entitlements.sideload.xml $(OUTPUTDIR)/Payload/Hayborn.app/Hayborn; \
 	chmod -R 755 $(OUTPUTDIR)/Payload
 	echo '[Hayborn v$(VERSION)] payload - end'
 
@@ -336,7 +327,7 @@ deploy:
 	cd $(OUTPUTDIR); \
 	if [ '$(IOS)' = '1' ]; then \
 		ldid -S $(WORKINGDIR)/Hayborn.app || exit 1; \
-		ldid -S$(SOURCEDIR)/entitlements.trollstore.xml $(WORKINGDIR)/Hayborn.app/Hayborn || exit 1; \
+		ldid -S$(SOURCEDIR)/entitlements.sideload.xml $(WORKINGDIR)/Hayborn.app/Hayborn || exit 1; \
 		sudo mv $(WORKINGDIR)/*.dylib $(PREFIX)Applications/Hayborn.app/Frameworks/ || exit 1; \
 		sudo mv $(WORKINGDIR)/Hayborn.app/Hayborn $(PREFIX)Applications/Hayborn.app/Hayborn || exit 1; \
 		sudo mv $(SOURCEDIR)/JavaApp/build/*.jar $(PREFIX)Applications/Hayborn.app/libs/ || exit 1; \

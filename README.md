@@ -8,7 +8,7 @@ Hayborn is an iOS launcher for Minecraft: Java Edition. It runs the real Java ga
 - Install Forge, Fabric, OptiFine and Quilt, and use their mods.
 - Show on-screen touch controls that you can change. Keyboard, mouse and game controllers also work.
 - Use Microsoft accounts and demo mode to log in.
-- Work best on jailbroken and TrollStore devices, where it can use more memory and enable JIT.
+- Work best on jailbroken devices, where it can use more memory and enable JIT.
 
 Hayborn supports iOS and iPadOS only. It does not run on Android, tvOS, visionOS or Mac.
 
@@ -33,17 +33,14 @@ For a smoother game, use one of these devices with iOS 14.0 or newer:
 
 ## Install
 
-The easiest way is [TrollStore](https://github.com/opa334/TrollStore). With TrollStore, the app stays signed for good, JIT turns on by itself, and the memory limit is higher.
-
-If your iOS version does not support TrollStore, use [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). Hayborn needs a development certificate or a jailbreak. It does not work with signing services that use distribution certificates, because Hayborn needs entitlements those services do not give.
+Use [AltStore](https://altstore.io) or [SideStore](https://sidestore.io) to install Hayborn, or copy it to a jailbroken device. Hayborn needs a development certificate or a jailbreak. It does not work with signing services that use distribution certificates, because Hayborn needs entitlements those services do not give.
 
 Only download Hayborn from the [Releases](https://github.com/getSono/Hayborn/releases) page of this repository. Builds from other places may harm your device. Hayborn is not responsible for that.
 
 ### Release build
 
 1. Download the latest `.ipa` file from [Releases](https://github.com/getSono/Hayborn/releases).
-2. Share the file to TrollStore, AltStore or SideStore and install it.
-3. On TrollStore, you can also open the `.tipa` file.
+2. Share the file to AltStore or SideStore and install it.
 
 ### Development build
 
@@ -57,11 +54,11 @@ Development builds can have serious bugs. Use them only for testing.
 
 Minecraft runs on Java. Java needs just-in-time compilation (JIT) to run at a usable speed. iOS does not allow JIT in a normal app, so one of these tools must enable it for Hayborn:
 
-| App | AltStore | SideStore | StikDebug | TrollStore | Jitterbug | Jailbroken |
-|---|---|---|---|---|---|---|
-| Needs an extra device | Yes | Yes (first time only) | Yes (first time only) | No | Only if VPN fails | No |
-| Needs Wi-Fi | Yes | Yes (first time only) | Yes (first time only) | No | Yes | No |
-| Turns JIT on by itself | Yes, with AltServer on the local network | No | Yes | Yes | No | Yes |
+| App | AltStore | SideStore | StikDebug | Jitterbug | Jailbroken |
+|---|---|---|---|---|---|
+| Needs an extra device | Yes | Yes (first time only) | Yes (first time only) | Only if VPN fails | No |
+| Needs Wi-Fi | Yes | Yes (first time only) | Yes (first time only) | Yes | No |
+| Turns JIT on by itself | Yes, with AltServer on the local network | No | Yes | No | Yes |
 
 For more help, see the [upstream Amethyst wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit).
 

@@ -17,7 +17,7 @@
     <key>com.apple.private.memorystatus</key>
     <true/>
 
-    <!-- Custom entitlement to indicate this was installed with TrollStore, still sandboxed -->
+    <!-- Allow the app to be trusted on jailbroken devices, still sandboxed -->
     <key>jb.pmap_cs.custom_trust</key>
     <string>PMAP_CS_APP_STORE</string>
 </dict>

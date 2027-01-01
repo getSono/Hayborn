@@ -113,7 +113,6 @@ jobs:
           export PATH=/opt/procursus/bin:/opt/homebrew/bin:$PATH
           export RUNNER=1
           gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=${{ matrix.platform }}
-          gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=${{ matrix.platform }} TROLLSTORE_JIT_ENT=1
 
       - name: Upload regular ipa
         uses: actions/upload-artifact@main
@@ -121,11 +120,6 @@ jobs:
           name: com.hayborn.launcher-${{ matrix.platform_name }}.ipa
           path: artifacts/com.hayborn.launcher-*-${{ matrix.platform_name }}.ipa
 
-      - name: Upload regular tipa
-        uses: actions/upload-artifact@main
-        with:
-          name: com.hayborn.launcher-${{ matrix.platform_name }}-trollstore.tipa
-          path: artifacts/com.hayborn.launcher-*-${{ matrix.platform_name }}-trollstore.tipa
 
       - name: Upload Hayborn.dSYM
         uses: actions/upload-artifact@main
