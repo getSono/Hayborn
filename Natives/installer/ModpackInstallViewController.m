@@ -1,6 +1,7 @@
 #import "AFNetworking.h"
 #import "LauncherNavigationController.h"
 #import "ModpackInstallViewController.h"
+#import "PLProfiles.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
 #import "WFWorkflowProgressView.h"
@@ -16,6 +17,7 @@
 
 @interface ModpackInstallViewController()<UIContextMenuInteractionDelegate>
 @property(nonatomic) UISearchController *searchController;
+@property(nonatomic) UISegmentedControl *modeControl;
 @property(nonatomic) UIMenu *currentMenu;
 @property(nonatomic) NSMutableArray *list;
 @property(nonatomic) NSMutableDictionary *filters;
@@ -32,6 +34,13 @@
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
     self.navigationItem.searchController = self.searchController;
+
+    // Switch between modpacks and single mods from Modrinth
+    self.modeControl = [[UISegmentedControl alloc] initWithItems:@[@"Modpacks", @"Mods"]];
+    self.modeControl.selectedSegmentIndex = 0;
+    [self.modeControl addTarget:self action:@selector(modeChanged:) forControlEvents:UIControlEventValueChanged];
+    self.navigationItem.titleView = self.modeControl;
+
     self.modrinth = [ModrinthAPI new];
     self.filters = @{
         @"isModpack": @(YES),
@@ -41,15 +50,28 @@
     [self updateSearchResults];
 }
 
+- (void)modeChanged:(UISegmentedControl *)sender {
+    self.filters[@"isModpack"] = @(sender.selectedSegmentIndex == 0);
+    // Force a new search for the selected mode
+    [self.filters removeObjectForKey:@"name"];
+    self.list = nil;
+    [self.tableView reloadData];
+    [self loadSearchResultsWithPrevList:NO];
+}
+
 - (void)loadSearchResultsWithPrevList:(BOOL)prevList {
     NSString *name = self.searchController.searchBar.text;
-    if (!prevList && [self.filters[@"name"] isEqualToString:name]) {
+    if (!prevList && name != nil && [self.filters[@"name"] isEqualToString:name]) {
         return;
     }
 
     [self switchToLoadingState];
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        self.filters[@"name"] = name;
+        if (name) {
+            self.filters[@"name"] = name;
+        } else {
+            [self.filters removeObjectForKey:@"name"];
+        }
         self.list = [self.modrinth searchModWithFilters:self.filters previousPageResult:prevList ? self.list : nil];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self.list) {
@@ -141,23 +163,36 @@
 
 - (void)showDetails:(NSDictionary *)details atIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
+    NSDictionary *item = self.list[indexPath.row];
+    NSArray *mcNames = details[@"mcVersionNames"];
+    NSArray *loadersList = details[@"versionLoaders"];
 
     NSMutableArray<UIAction *> *menuItems = [[NSMutableArray alloc] init];
     [details[@"versionNames"] enumerateObjectsUsingBlock:
     ^(NSString *name, NSUInteger i, BOOL *stop) {
         NSString *nameWithVersion = name;
-        NSString *mcVersion = details[@"mcVersionNames"][i];
-        if (![name hasSuffix:mcVersion]) {
+        NSString *mcVersion = i < mcNames.count ? mcNames[i] : nil;
+        if (mcVersion.length > 0 && ![name hasSuffix:mcVersion]) {
             nameWithVersion = [NSString stringWithFormat:@"%@ - %@", name, mcVersion];
+        }
+        id loaders = i < loadersList.count ? loadersList[i] : nil;
+        if ([loaders isKindOfClass:NSArray.class] && [(NSArray *)loaders count] > 0) {
+            nameWithVersion = [NSString stringWithFormat:@"%@ [%@]", nameWithVersion,
+                [(NSArray *)loaders componentsJoinedByString:@"/"]];
         }
         [menuItems addObject:[UIAction
             actionWithTitle:nameWithVersion
             image:nil identifier:nil
             handler:^(UIAction *action) {
+            if (!self.filters[@"isModpack"].boolValue) {
+                // Pick the profile that should receive the mod
+                [self chooseProfileForMod:item atIndex:i fromView:cell];
+                return;
+            }
             [self actionClose];
             NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
-                [UIImagePNGRepresentation([cell.imageView.image _imageWithSize:CGSizeMake(40, 40)]) writeToFile:tmpIconPath atomically:YES];
-            [self.modrinth installModpackFromDetail:self.list[indexPath.row] atIndex:i];
+            [UIImagePNGRepresentation([cell.imageView.image _imageWithSize:CGSizeMake(40, 40)]) writeToFile:tmpIconPath atomically:YES];
+            [self.modrinth installModpackFromDetail:item atIndex:i];
         }]];
     }];
 
@@ -165,6 +200,34 @@
     UIContextMenuInteraction *interaction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
     cell.detailTextLabel.interactions = @[interaction];
     [interaction _presentMenuAtLocation:CGPointZero];
+}
+
+- (void)chooseProfileForMod:(NSDictionary *)item atIndex:(NSUInteger)index fromView:(UIView *)sourceView {
+    [PLProfiles updateCurrent];
+    NSDictionary *profiles = PLProfiles.current.profiles;
+    NSArray<NSString *> *profileNames = [profiles.allKeys sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+    if (profileNames.count == 0) {
+        showDialog(localize(@"Error", nil), @"Create a profile first, then install mods into it.");
+        return;
+    }
+    NSString *selectedName = PLProfiles.current.selectedProfileName;
+    UIAlertController *sheet = [UIAlertController
+        alertControllerWithTitle:@"Install mod to profile"
+        message:item[@"title"]
+        preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSString *profileName in profileNames) {
+        NSString *title = [profileName isEqualToString:selectedName]
+            ? [NSString stringWithFormat:@"%@ (selected)", profileName]
+            : profileName;
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self.modrinth installModFromDetail:item atIndex:index toProfile:profileName];
+            [self actionClose];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.sourceView = sourceView ?: self.view;
+    sheet.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : self.view.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

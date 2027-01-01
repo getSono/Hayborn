@@ -131,6 +131,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         selector:@selector(receiveNotification:) 
         name:@"InstallModpack"
         object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self
+        selector:@selector(receiveNotification:)
+        name:@"InstallMod"
+        object:nil];
 
     if ([BaseAuthenticator.current isKindOfClass:MicrosoftAuthenticator.class]) {
         // Perform token refreshment on startup
@@ -396,12 +400,29 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)receiveNotification:(NSNotification *)notification {
-    if (![notification.name isEqualToString:@"InstallModpack"]) {
+    BOOL isModpack = [notification.name isEqualToString:@"InstallModpack"];
+    BOOL isMod = [notification.name isEqualToString:@"InstallMod"];
+    if (!isModpack && !isMod) {
         return;
+    }
+    NSDictionary *userInfo = notification.userInfo;
+    NSString *modsPath;
+    if (isMod) {
+        // Find the mods folder of the selected profile
+        [PLProfiles updateCurrent];
+        NSString *profileName = userInfo[@"profile"];
+        NSMutableDictionary *profile = profileName ? PLProfiles.current.profiles[profileName] : nil;
+        if (!profile) {
+            showDialog(localize(@"Error", nil), [NSString stringWithFormat:@"Profile \"%@\" does not exist.", profileName]);
+            return;
+        }
+        NSString *instanceRoot = [NSString stringWithFormat:@"%s/instances/%@/%@",
+            getenv("AME_HOME"), getPrefObject(@"general.game_directory"),
+            [PLProfiles profile:profile resolveKey:@"gameDir"]].stringByStandardizingPath;
+        modsPath = [instanceRoot stringByAppendingPathComponent:@"mods"];
     }
     [self setInteractionEnabled:NO forDownloading:YES];
     self.task = [MinecraftResourceDownloadTask new];
-    NSDictionary *userInfo = notification.userInfo;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         __weak LauncherNavigationController *weakSelf = self;
         self.task.handleError = ^{
@@ -411,7 +432,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
                 weakSelf.progressVC = nil;
             });
         };
-        [self.task downloadModpackFromAPI:notification.object detail:userInfo[@"detail"] atIndex:[userInfo[@"index"] unsignedLongValue]];
+        if (isModpack) {
+            [self.task downloadModpackFromAPI:notification.object detail:userInfo[@"detail"] atIndex:[userInfo[@"index"] unsignedLongValue]];
+        } else {
+            [self.task downloadModFromAPI:notification.object detail:userInfo[@"detail"] atIndex:[userInfo[@"index"] unsignedLongValue] toPath:modsPath];
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             self.progressViewMain.observedProgress = self.task.progress;
             [self.task.progress addObserver:self

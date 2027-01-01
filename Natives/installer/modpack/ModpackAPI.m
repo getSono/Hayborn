@@ -32,7 +32,8 @@
     dispatch_group_enter(group);
     NSString *url = [self.baseURL stringByAppendingPathComponent:endpoint];
     AFHTTPSessionManager *manager = [AFHTTPSessionManager manager];
-    [manager GET:url parameters:params headers:nil progress:nil
+    NSDictionary *headers = @{@"User-Agent": @"Hayborn-Launcher (https://github.com/getSono/Hayborn)"};
+    [manager GET:url parameters:params headers:headers progress:nil
     success:^(NSURLSessionTask *task, id obj) {
         result = obj;
         dispatch_group_leave(group);
@@ -54,6 +55,38 @@
     [NSNotificationCenter.defaultCenter 
         postNotificationName:@"InstallModpack" 
         object:self userInfo:userInfo];
+}
+
+- (void)installModFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toProfile:(NSString *)profileName {
+    // Pass details to LauncherNavigationController
+    NSDictionary *userInfo = @{
+        @"detail": modDetail,
+        @"index": @(selectedVersion),
+        @"profile": profileName ?: @""
+    };
+    [NSNotificationCenter.defaultCenter
+        postNotificationName:@"InstallMod"
+        object:self userInfo:userInfo];
+}
+
+// Returns the files to download for the selected mod version.
+// Subclasses can override this to add required dependencies.
+- (NSArray<NSDictionary *> *)resolveModFilesFromDetail:(NSDictionary *)detail atIndex:(NSUInteger)selectedVersion {
+    NSArray<NSString *> *urls = detail[@"versionUrls"];
+    if (selectedVersion >= urls.count) {
+        return @[];
+    }
+    NSString *url = urls[selectedVersion];
+    id filename = detail[@"versionFilenames"][selectedVersion];
+    id sha = detail[@"versionHashes"][selectedVersion];
+    id size = detail[@"versionSizes"][selectedVersion];
+    return @[@{
+        @"url": url ?: @"",
+        @"sha1": [sha isKindOfClass:NSString.class] ? sha : @"",
+        @"size": [size isKindOfClass:NSNumber.class] ? size : @(0),
+        @"filename": [filename isKindOfClass:NSString.class] ? filename : url.lastPathComponent,
+        @"title": detail[@"title"] ?: @""
+    }];
 }
 
 @end

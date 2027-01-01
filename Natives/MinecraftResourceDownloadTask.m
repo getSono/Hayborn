@@ -1,4 +1,5 @@
 #include <CommonCrypto/CommonDigest.h>
+#include <stdint.h>
 
 #import "authenticator/BaseAuthenticator.h"
 #import "installer/modpack/ModpackAPI.h"
@@ -21,6 +22,8 @@
     // TODO: implement background download
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
     configuration.timeoutIntervalForRequest = 86400;
+    // Limit parallel connections so large downloads do not overload the device
+    configuration.HTTPMaximumConnectionsPerHost = 8;
     //backgroundSessionConfigurationWithIdentifier:@"net.kdt.pojavlauncher.downloadtask"];
     self.manager = [[AFURLSessionManager alloc] initWithSessionConfiguration:configuration];
     self.fileList = [NSMutableArray new];
@@ -282,6 +285,50 @@
     [task resume];
 }
 
+- (void)downloadModFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toPath:(NSString *)modsPath {
+    [self prepareForDownload];
+
+    // Resolve the mod file and its required dependencies
+    NSArray<NSDictionary *> *files = [api resolveModFilesFromDetail:modDetail atIndex:selectedVersion];
+    if (files.count == 0) {
+        [self finishDownloadWithErrorString:@"Failed to find a file to download for this mod version."];
+        return;
+    }
+
+    for (NSDictionary *file in files) {
+        if (self.progress.cancelled) {
+            return;
+        }
+        NSString *filename = file[@"filename"];
+        if (![filename isKindOfClass:NSString.class] || filename.length == 0) {
+            continue;
+        }
+        NSString *path = [modsPath stringByAppendingPathComponent:filename];
+        NSURLSessionDownloadTask *task = [self createDownloadTask:file[@"url"]
+            size:[file[@"size"] unsignedLongLongValue]
+            sha:[file[@"sha1"] isKindOfClass:NSString.class] ? file[@"sha1"] : @""
+            altName:file[@"title"]
+            toPath:path];
+        if (task) {
+            [task resume];
+        }
+    }
+    if (self.progress.cancelled) {
+        return;
+    }
+
+    // Drop the sentinel byte added in prepareForDownload
+    self.progress.totalUnitCount--;
+    self.textProgress.totalUnitCount--;
+    if (self.progress.totalUnitCount <= 0) {
+        // Nothing to download (all files are already present)
+        self.progress.totalUnitCount = 1;
+        self.progress.completedUnitCount = 1;
+        self.textProgress.totalUnitCount = 1;
+        self.textProgress.completedUnitCount = 1;
+    }
+}
+
 #pragma mark - Utilities
 
 - (void)prepareForDownload {
@@ -336,14 +383,34 @@
         return existence;
     }
 
-    NSData *data = [NSData dataWithContentsOfFile:path];
-    if (data == nil) {
+    if (![NSFileManager.defaultManager fileExistsAtPath:path]) {
         NSLog(@"[MCDL] SHA1 checker: file doesn't exist: %@", altName ? altName : path.lastPathComponent);
         return NO;
     }
 
+    // Hash the file in chunks instead of loading it fully into memory
+    NSInputStream *stream = [NSInputStream inputStreamWithFileAtPath:path];
+    if (stream == nil) {
+        NSLog(@"[MCDL] SHA1 checker: cannot open: %@", altName ? altName : path.lastPathComponent);
+        return NO;
+    }
+    [stream open];
+    CC_SHA1_CTX ctx;
+    CC_SHA1_Init(&ctx);
+    uint8_t buffer[64 * 1024];
+    NSInteger bytesRead;
+    while ((bytesRead = [stream read:buffer maxLength:sizeof(buffer)]) > 0) {
+        CC_SHA1_Update(&ctx, buffer, (CC_LONG)bytesRead);
+    }
+    BOOL readFailed = bytesRead < 0;
+    [stream close];
+    if (readFailed) {
+        NSLog(@"[MCDL] SHA1 checker: read failed: %@", altName ? altName : path.lastPathComponent);
+        return NO;
+    }
+
     unsigned char digest[CC_SHA1_DIGEST_LENGTH];
-    CC_SHA1(data.bytes, (CC_LONG)data.length, digest);
+    CC_SHA1_Final(digest, &ctx);
     NSMutableString *localSHA = [NSMutableString stringWithCapacity:CC_SHA1_DIGEST_LENGTH * 2];
     for(int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++) {
         [localSHA appendFormat:@"%02x", digest[i]];

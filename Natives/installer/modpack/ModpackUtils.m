@@ -1,5 +1,6 @@
 #import "installer/FabricUtils.h"
 #import "ModpackUtils.h"
+#import "utils.h"
 
 @implementation ModpackUtils
 
@@ -26,7 +27,7 @@
         BOOL written = [data writeToFile:destItemPath options:NSDataWritingAtomic error:error];
         *stop = !data || !written;
         if (!*stop) {
-            NSLog(@"[ModpackDL] Extracted %@", fileInfo.filename);
+            NSDebugLog(@"[ModpackDL] Extracted %@", fileInfo.filename);
         }
     } error:error];
 }

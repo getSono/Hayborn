@@ -51,6 +51,10 @@ void init_loadDefaultEnv() {
 
     // Runs JVM in a separate thread
     setenv("HACK_IGNORE_START_ON_FIRST_THREAD", "1", 1);
+
+    // Sodium blocks PojavLauncher, detected with the POJAV_* variables
+    unsetenv("POJAV_RENDERER");
+    unsetenv("POJAV_LAUNCHER");
 }
 
 void init_loadCustomEnv() {
@@ -99,11 +103,26 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
+static BOOL instanceHasSodium(NSString *gameDir) {
+    NSString *modsPath = [gameDir stringByAppendingPathComponent:@"mods"];
+    NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:modsPath error:nil];
+    for (NSString *file in files) {
+        NSString *lowercase = file.lowercaseString;
+        if ([lowercase hasPrefix:@"sodium"] && [lowercase hasSuffix:@".jar"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 int launchJVM(NSString *username, id launchTarget, int width, int height, int minVersion) {
     NSLog(@"[JavaLauncher] Beginning JVM launch");
 
     init_loadDefaultEnv();
     init_loadCustomEnv();
+    // Custom variables must not re-add the PojavLauncher markers
+    unsetenv("POJAV_RENDERER");
+    unsetenv("POJAV_LAUNCHER");
 
     DeviceGetJITFlags(YES); // refresh JIT flags right after loading env
     BOOL requiresTXMWorkaround = DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM);
@@ -169,15 +188,26 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
             defaultJRETag = @"1_17_newer";
         }
 
-        // Setup RENDERER
-        NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
-        NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
-        setenv("RENDERER", renderer.UTF8String, 1);
         // Setup gameDir
         gameDir = [NSString stringWithFormat:@"%s/instances/%@/%@",
             getenv("AME_HOME"), getPrefObject(@"general.game_directory"),
             [PLProfiles resolveKeyForCurrentProfile:@"gameDir"]]
             .stringByStandardizingPath;
+        // Setup RENDERER
+        NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
+        // Sodium needs an OpenGL 4.5 renderer. MobileGlues is the bundled renderer
+        // that supports Sodium, so use it automatically when Sodium is installed.
+        if (instanceHasSodium(gameDir)) {
+            BOOL unsupported = [renderer isEqualToString:@"auto"]
+                || [renderer isEqualToString:@RENDERER_NAME_GL4ES]
+                || [renderer isEqualToString:@RENDERER_NAME_MTL_ANGLE];
+            if (unsupported) {
+                NSLog(@"[JavaLauncher] Sodium found in mods folder, switching renderer from %@ to MobileGlues", renderer);
+                renderer = @ RENDERER_NAME_MOBILEGLUES;
+            }
+        }
+        NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
+        setenv("RENDERER", renderer.UTF8String, 1);
     } else {
         defaultJRETag = @"execute_jar";
         gameDir = @(getenv("GAME_DIR"));
