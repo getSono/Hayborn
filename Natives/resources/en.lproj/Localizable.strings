@@ -76,6 +76,15 @@
 
 "launcher.menu.custom_controls" = "Custom controls";
 "launcher.menu.execute_jar" = "Execute .jar";
+"launcher.menu.mods" = "Mods";
+"launcher.menu.setup_guide" = "Setup guide";
+"launcher.menu.copy_crash_log" = "Copy crash log";
+
+"preference.section.network" = "Downloads";
+"preference.title.wifi_only" = "Wi-Fi only downloads";
+"preference.detail.wifi_only" = "Block downloads when using mobile data";
+"preference.title.max_connections" = "Parallel downloads";
+"preference.detail.max_connections" = "Number of files downloaded at the same time. Higher values can be faster but use more memory.";
 
 "launcher.wait_jit.title" = "Waiting for JIT";
 "launcher.wait_jit.message" = "Hayborn relies on Just-in-time compilation for Java to work at maximum performance.";
@@ -94,6 +103,7 @@
 
 // Login buttons
 "login.menu.sendlogs" = "Send your logs";
+"login.menu.copy_crash_log" = "Copy crash log";
 "login.option.add" = "Add account";
 "login.option.select" = "Select account";
 "login.option.demo" = "Demo account";

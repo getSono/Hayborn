@@ -6,7 +6,9 @@
 #import "LauncherProfileEditorViewController.h"
 #import "LauncherProfilesViewController.h"
 //#import "NSFileManager+NRFileManager.h"
+#import "ModListViewController.h"
 #import "PLProfiles.h"
+#import "ProfileExport.h"
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunguarded-availability-new"
 #import "UIKit+AFNetworking.h"
@@ -130,6 +132,55 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
     [self presentViewController:nav animated:YES completion:nil];
 }
 
+- (void)presentModListForProfile:(NSString *)profileName {
+    ModListViewController *vc = [ModListViewController new];
+    vc.profileName = profileName;
+    vc.presentModally = YES;
+    [self presentNavigatedViewController:vc];
+}
+
+- (void)shareFileAtPath:(NSString *)path {
+    UIActivityViewController *activityVC = [[UIActivityViewController alloc]
+        initWithActivityItems:@[[NSURL fileURLWithPath:path]] applicationActivities:nil];
+    activityVC.popoverPresentationController.sourceView = self.view;
+    activityVC.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    [self presentViewController:activityVC animated:YES completion:nil];
+}
+
+- (void)exportModpackForProfile:(NSString *)profileName {
+    NSString *dir = [@(getenv("AME_HOME")) stringByAppendingPathComponent:@"exports"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *path = [dir stringByAppendingPathComponent:[ProfileExport suggestedModpackFileNameForProfile:profileName]];
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *error = nil;
+        BOOL ok = [ProfileExport exportModpackForProfile:profileName toPath:path error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ok) {
+                [self shareFileAtPath:path];
+            } else {
+                showDialog(localize(@"Error", nil), error.localizedDescription);
+            }
+        });
+    });
+}
+
+- (void)backupProfile:(NSString *)profileName {
+    NSString *dir = [@(getenv("AME_HOME")) stringByAppendingPathComponent:@"backups"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *path = [dir stringByAppendingPathComponent:[ProfileExport suggestedBackupFileNameForProfile:profileName]];
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        NSError *error = nil;
+        BOOL ok = [ProfileExport backupProfile:profileName toPath:path error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ok) {
+                [self shareFileAtPath:path];
+            } else {
+                showDialog(localize(@"Error", nil), error.localizedDescription);
+            }
+        });
+    });
+}
+
 #pragma mark Table view
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -229,6 +280,31 @@ typedef NS_ENUM(NSUInteger, LauncherProfilesTableSection) {
 }
 
 #pragma mark Context Menu configuration
+
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tableView contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point {
+    if (indexPath.section != kProfiles) {
+        return nil;
+    }
+    NSMutableDictionary *profile = PLProfiles.current.profiles.allValues[indexPath.row];
+    NSString *profileName = profile[@"name"];
+    __weak LauncherProfilesViewController *weakSelf = self;
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu * _Nullable(NSArray<UIMenuElement *> * _Nonnull suggestedActions) {
+        UIAction *mods = [UIAction actionWithTitle:@"Manage mods" image:[UIImage systemImageNamed:@"puzzlepiece.extension"]
+            identifier:nil handler:^(UIAction *action) {
+            [weakSelf presentModListForProfile:profileName];
+        }];
+        UIAction *exportAction = [UIAction actionWithTitle:@"Export modpack (.mrpack)" image:[UIImage systemImageNamed:@"square.and.arrow.up"]
+            identifier:nil handler:^(UIAction *action) {
+            [weakSelf exportModpackForProfile:profileName];
+        }];
+        UIAction *backup = [UIAction actionWithTitle:@"Backup game data" image:[UIImage systemImageNamed:@"archivebox"]
+            identifier:nil handler:^(UIAction *action) {
+            [weakSelf backupProfile:profileName];
+        }];
+        return [UIMenu menuWithTitle:@"" children:@[mods, exportAction, backup]];
+    }];
+}
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath
 {

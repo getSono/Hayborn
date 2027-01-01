@@ -37,6 +37,12 @@
     NSString *minecraftVersion = dependency[@"minecraft"];
     if (dependency[@"forge"]) {
         info[@"id"] = [NSString stringWithFormat:@"%@-forge-%@", minecraftVersion, dependency[@"forge"]];
+        info[@"loaderName"] = @"Forge";
+        info[@"installer"] = [NSString stringWithFormat:@"https://maven.minecraftforge.net/net/minecraftforge/forge/%1$@-%2$@/forge-%1$@-%2$@-installer.jar", minecraftVersion ?: @"", dependency[@"forge"]];
+    } else if (dependency[@"neoforge"]) {
+        info[@"id"] = [NSString stringWithFormat:@"neoforge-%@", dependency[@"neoforge"]];
+        info[@"loaderName"] = @"NeoForge";
+        info[@"installer"] = [NSString stringWithFormat:@"https://maven.neoforged.net/releases/net/neoforged/neoforge/%1$@/neoforge-%1$@-installer.jar", dependency[@"neoforge"]];
     } else if (dependency[@"fabric-loader"]) {
         info[@"id"] = [NSString stringWithFormat:@"fabric-loader-%@-%@", dependency[@"fabric-loader"], minecraftVersion];
         info[@"json"] = [NSString stringWithFormat:FabricUtils.endpoints[@"Fabric"][@"json"], minecraftVersion, dependency[@"fabric-loader"]];

@@ -135,6 +135,14 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         selector:@selector(receiveNotification:)
         name:@"InstallMod"
         object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self
+        selector:@selector(actionReloadProfiles:)
+        name:@"ReloadProfiles"
+        object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self
+        selector:@selector(actionLaunchInstaller:)
+        name:@"LaunchInstaller"
+        object:nil];
 
     if ([BaseAuthenticator.current isKindOfClass:MicrosoftAuthenticator.class]) {
         // Perform token refreshment on startup
@@ -392,6 +400,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
                 UIKit_launchMinecraftSurfaceVC(self.view.window, metadata);
             }];
         } else {
+            NSString *replacePath = self.task.replaceModPath;
+            if (replacePath.length > 0) {
+                [NSFileManager.defaultManager removeItemAtPath:replacePath error:nil];
+            }
             [self reloadProfileList];
         }
         self.task = nil;
@@ -423,6 +435,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     }
     [self setInteractionEnabled:NO forDownloading:YES];
     self.task = [MinecraftResourceDownloadTask new];
+    self.task.replaceModPath = userInfo[@"replacePath"];
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         __weak LauncherNavigationController *weakSelf = self;
         self.task.handleError = ^{
@@ -496,6 +509,53 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             [alert dismissViewControllerAnimated:YES completion:handler];
+        });
+    });
+}
+
+- (void)actionReloadProfiles:(NSNotification *)notification {
+    [self reloadProfileList];
+}
+
+- (void)actionLaunchInstaller:(NSNotification *)notification {
+    NSString *path = notification.userInfo[@"path"];
+    if (![path isKindOfClass:NSString.class] || path.length == 0) {
+        return;
+    }
+    [self enterModInstallerWithPath:path hitEnterAfterWindowShown:YES];
+}
+
+// Ask the user's sideloading tool to enable JIT, then call the handler
+- (void)requestJITWithCompletion:(void (^)(void))handler {
+    if (isJITEnabled(false)) {
+        [ALTServerManager.sharedManager stopDiscovering];
+        if (handler) handler();
+        return;
+    }
+    if (getPrefBool(@"debug.debug_skip_wait_jit")) {
+        if (handler) handler();
+        return;
+    }
+    BOOL hasTrollStoreJIT = getEntitlementValue(@"jb.pmap_cs.custom_trust");
+    if (hasTrollStoreJIT) {
+        NSURL *jitURL = [NSURL URLWithString:[NSString stringWithFormat:@"apple-magnifier://enable-jit?bundle-id=%@", NSBundle.mainBundle.bundleIdentifier]];
+        [UIApplication.sharedApplication openURL:jitURL options:@{} completionHandler:nil];
+    } else if (@available(iOS 17.4, *)) {
+        NSString *scriptDataString = @"";
+        if (DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM)) {
+            NSData *scriptData = [NSData dataWithContentsOfFile:[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"UniversalJIT26.js"]];
+            scriptDataString = [@"&script-data=" stringByAppendingString:[scriptData base64EncodedStringWithOptions:0]];
+        }
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:[NSString stringWithFormat:@"stikjit://enable-jit?bundle-id=%@&pid=%d%@", NSBundle.mainBundle.bundleIdentifier, getpid(), scriptDataString]] options:@{} completionHandler:nil];
+    } else {
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:[NSString stringWithFormat:@"sidestore://sidejit-enable?pid=%d", getpid()]] options:@{} completionHandler:nil];
+    }
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        while (!isJITEnabled(false)) {
+            usleep(1000 * 200);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (handler) handler();
         });
     });
 }

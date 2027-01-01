@@ -11,13 +11,19 @@
 - (NSMutableArray *)searchModWithFilters:(NSDictionary<NSString *, NSString *> *)searchFilters previousPageResult:(NSMutableArray *)modrinthSearchResult {
     int limit = 50;
 
-    NSMutableString *facetString = [NSMutableString new];
-    [facetString appendString:@"["];
-    [facetString appendFormat:@"[\"project_type:%@\"]", searchFilters[@"isModpack"].boolValue ? @"modpack" : @"mod"];
-    if (searchFilters[@"mcVersion"].length > 0) {
-        [facetString appendFormat:@",[\"versions:%@\"]", searchFilters[@"mcVersion"]];
+    NSMutableArray<NSString *> *facetGroups = [NSMutableArray new];
+    [facetGroups addObject:[NSString stringWithFormat:@"[\"project_type:%@\"]",
+        searchFilters[@"isModpack"].boolValue ? @"modpack" : @"mod"]];
+    id mcVersion = searchFilters[@"mcVersion"];
+    if ([mcVersion isKindOfClass:NSString.class] && [(NSString *)mcVersion length] > 0) {
+        [facetGroups addObject:[NSString stringWithFormat:@"[\"versions:%@\"]", mcVersion]];
     }
-    [facetString appendString:@"]"];
+    id loader = searchFilters[@"loader"];
+    if ([loader isKindOfClass:NSString.class] && [(NSString *)loader length] > 0) {
+        // Loaders are stored in the categories facet on Modrinth
+        [facetGroups addObject:[NSString stringWithFormat:@"[\"categories:%@\"]", [(NSString *)loader lowercaseString]]];
+    }
+    NSString *facetString = [NSString stringWithFormat:@"[%@]", [facetGroups componentsJoinedByString:@","]];
 
     NSString *query = searchFilters[@"name"] ?: @"";
     if ([query isKindOfClass:NSNull.class]) {
@@ -93,6 +99,41 @@
     item[@"versionIds"] = ids;
     item[@"versionLoaders"] = loadersList;
     item[@"versionDetailsLoaded"] = @(YES);
+}
+
+#pragma mark - Lookup helpers
+
+- (NSDictionary *)getProjectById:(NSString *)projectId {
+    if (projectId.length == 0) return nil;
+    id result = [self getEndpoint:[NSString stringWithFormat:@"project/%@", projectId] params:nil];
+    return [result isKindOfClass:NSDictionary.class] ? result : nil;
+}
+
+- (NSDictionary *)getVersionById:(NSString *)versionId {
+    if (versionId.length == 0) return nil;
+    id result = [self getEndpoint:[NSString stringWithFormat:@"version/%@", versionId] params:nil];
+    return [result isKindOfClass:NSDictionary.class] ? result : nil;
+}
+
+- (NSDictionary *)getVersionFileBySHA1:(NSString *)sha1 {
+    if (sha1.length == 0) return nil;
+    id result = [self getEndpoint:[NSString stringWithFormat:@"version_file/%@", sha1]
+                           params:@{@"algorithm": @"sha1"}];
+    return [result isKindOfClass:NSDictionary.class] ? result : nil;
+}
+
+- (NSArray<NSDictionary *> *)versionsForProject:(NSString *)projectId mcVersion:(NSString *)mcVersion loader:(NSString *)loader {
+    if (projectId.length == 0) return nil;
+    NSMutableDictionary *params = [NSMutableDictionary new];
+    if ([mcVersion isKindOfClass:NSString.class] && mcVersion.length > 0) {
+        params[@"game_versions"] = [self JSONStringFromArray:@[mcVersion]];
+    }
+    if ([loader isKindOfClass:NSString.class] && loader.length > 0) {
+        params[@"loaders"] = [self JSONStringFromArray:@[loader.lowercaseString]];
+    }
+    id result = [self getEndpoint:[NSString stringWithFormat:@"project/%@/version", projectId]
+                           params:params.count > 0 ? params : nil];
+    return [result isKindOfClass:NSArray.class] ? result : nil;
 }
 
 #pragma mark - Mod installation
@@ -300,19 +341,39 @@
         NSURLSessionDownloadTask *task = [downloader createDownloadTask:depInfo[@"json"] size:0 sha:nil altName:nil toPath:jsonPath];
         [task resume];
     }
-    // TODO: automation for Forge
-
     // Create profile
     NSString *tmpIconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"icon.png"];
     PLProfiles.current.profiles[indexDict[@"name"]] = @{
         @"gameDir": [NSString stringWithFormat:@"./custom_gamedir/%@", destPath.lastPathComponent],
         @"name": indexDict[@"name"],
-        @"lastVersionId": depInfo[@"id"],
+        @"lastVersionId": depInfo[@"id"] ?: @"",
         @"icon": [NSString stringWithFormat:@"data:image/png;base64,%@",
             [[NSData dataWithContentsOfFile:tmpIconPath]
             base64EncodedStringWithOptions:0]]
     }.mutableCopy;
     PLProfiles.current.selectedProfileName = indexDict[@"name"];
+
+    // Forge and NeoForge modpacks need their installer. Download it and run it in the
+    // Java window automatically instead of asking the user to find the right version.
+    if (depInfo[@"installer"]) {
+        NSString *installerUrl = depInfo[@"installer"];
+        NSString *vendorName = depInfo[@"loaderName"] ?: @"Forge";
+        NSLog(@"[ModpackDL] Downloading %@ installer: %@", vendorName, installerUrl);
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            NSData *data = [NSData dataWithContentsOfURL:[NSURL URLWithString:installerUrl]];
+            if (data.length == 0) {
+                NSLog(@"[ModpackDL] Failed to download %@ installer", vendorName);
+                return;
+            }
+            NSString *installerPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"modpack-installer.jar"];
+            if ([data writeToFile:installerPath atomically:YES]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [NSNotificationCenter.defaultCenter postNotificationName:@"LaunchInstaller"
+                        object:nil userInfo:@{@"path": installerPath, @"name": vendorName}];
+                });
+            }
+        });
+    }
 }
 
 @end

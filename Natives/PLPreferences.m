@@ -63,6 +63,10 @@
             @"auto_ram": @(!getEntitlementValue(@"com.apple.private.memorystatus")),
             @"allocated_memory": [NSNumber numberWithFloat:roundf((NSProcessInfo.processInfo.physicalMemory / 1048576) * 0.25)]
         }.mutableCopy,
+        @"network": @{
+            @"wifi_only": @NO,
+            @"max_connections": @"8"
+        }.mutableCopy,
         @"internal": @{
             @"isolated": @NO,
             @"latest_version": [NSDictionary new]
@@ -96,6 +100,7 @@
         }.mutableCopy;
         // TODO: isolate this or add account picker into profile editor(?)
         defaults[@"internal"][@"selected_account"] = @"";
+        defaults[@"internal"][@"setup_done"] = @NO;
     }
 
     return defaults;

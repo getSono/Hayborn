@@ -125,7 +125,9 @@ add_executable(Hayborn
 
   installer/FabricInstallViewController.m
   installer/ForgeInstallViewController.m
+  installer/ModListViewController.m
   installer/ModpackInstallViewController.m
+  installer/NewProfileViewController.m
   installer/FabricUtils.m
   installer/modpack/ModpackUtils.m
   installer/modpack/ModpackAPI.m
@@ -158,14 +160,17 @@ add_executable(Hayborn
   MinecraftOptionUtils.m
   MinecraftResourceDownloadTask.m
   MinecraftResourceUtils.m
+  ModUtils.m
   PickTextField.m
   PLLogOutputView.m
   PLPickerView.m
   PLPreferences.m
   PLPrefTableViewController.m
   PLProfiles.m
+  ProfileExport.m
   SceneDelegate.m
   SceneExternalDelegate.m
+  SetupGuideViewController.m
   SurfaceViewController.m
   SurfaceViewController+ExternalDisplay.m
   SurfaceViewController+LogView.m

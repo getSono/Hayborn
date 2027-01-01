@@ -1,6 +1,8 @@
 #import "AFNetworking.h"
 #import "LauncherNavigationController.h"
 #import "ModpackInstallViewController.h"
+#import "NewProfileViewController.h"
+#import "ModUtils.h"
 #import "PLProfiles.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
@@ -41,13 +43,129 @@
     [self.modeControl addTarget:self action:@selector(modeChanged:) forControlEvents:UIControlEventValueChanged];
     self.navigationItem.titleView = self.modeControl;
 
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal.decrease.circle"]
+        style:UIBarButtonItemStylePlain target:self action:@selector(actionShowFilters)];
+
     self.modrinth = [ModrinthAPI new];
     self.filters = @{
         @"isModpack": @(YES),
         @"name": @" "
-        // mcVersion
     }.mutableCopy;
+    // Use the selected profile's Minecraft version and loader by default
+    [self applyProfileDefaultFilters];
     [self updateSearchResults];
+}
+
+#pragma mark - Search filters
+
+- (void)applyProfileDefaultFilters {
+    [PLProfiles updateCurrent];
+    NSDictionary *profile = PLProfiles.current.profiles[PLProfiles.current.selectedProfileName];
+    NSString *mcVersion = nil;
+    NSString *loader = nil;
+    PLDetectGameVersion(profile[@"lastVersionId"], &mcVersion, &loader);
+    if ([mcVersion isKindOfClass:NSString.class] && mcVersion.length > 0) {
+        self.filters[@"mcVersion"] = mcVersion;
+    } else {
+        [self.filters removeObjectForKey:@"mcVersion"];
+    }
+    if ([loader isKindOfClass:NSString.class] && loader.length > 0) {
+        self.filters[@"loader"] = loader.lowercaseString;
+    } else {
+        [self.filters removeObjectForKey:@"loader"];
+    }
+}
+
+- (NSString *)filterSummary {
+    NSString *mc = [self.filters[@"mcVersion"] isKindOfClass:NSString.class] ? self.filters[@"mcVersion"] : nil;
+    NSString *loader = [self.filters[@"loader"] isKindOfClass:NSString.class] ? self.filters[@"loader"] : nil;
+    return [NSString stringWithFormat:@"Minecraft: %@, Loader: %@",
+        mc.length > 0 ? mc : @"Any",
+        loader.length > 0 ? loader.capitalizedString : @"Any"];
+}
+
+- (void)applyFilters {
+    [self.filters removeObjectForKey:@"name"];
+    self.list = nil;
+    [self.tableView reloadData];
+    [self loadSearchResultsWithPrevList:NO];
+}
+
+- (void)actionShowFilters {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Search filters"
+        message:[self filterSummary] preferredStyle:UIAlertControllerStyleActionSheet];
+    NSString *mc = [self.filters[@"mcVersion"] isKindOfClass:NSString.class] ? self.filters[@"mcVersion"] : nil;
+    NSString *loader = [self.filters[@"loader"] isKindOfClass:NSString.class] ? self.filters[@"loader"] : nil;
+    [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"Minecraft version: %@", mc.length > 0 ? mc : @"Any"]
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self promptMcVersionFilter];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"Loader: %@", loader.length > 0 ? loader.capitalizedString : @"Any"]
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self promptLoaderFilter];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Use selected profile's version" style:UIAlertActionStyleDefault
+        handler:^(UIAlertAction *action) {
+        [self applyProfileDefaultFilters];
+        [self applyFilters];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Reset filters" style:UIAlertActionStyleDestructive
+        handler:^(UIAlertAction *action) {
+        [self.filters removeObjectForKey:@"mcVersion"];
+        [self.filters removeObjectForKey:@"loader"];
+        [self applyFilters];
+    }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)promptMcVersionFilter {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Minecraft version"
+        message:@"Enter a version like 1.21.1, or leave it empty for any version."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *textField) {
+        textField.placeholder = @"e.g. 1.21.1";
+        textField.text = self.filters[@"mcVersion"];
+        textField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        textField.autocorrectionType = UITextAutocorrectionTypeNo;
+        textField.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Apply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *value = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (value.length > 0) {
+            self.filters[@"mcVersion"] = value;
+        } else {
+            [self.filters removeObjectForKey:@"mcVersion"];
+        }
+        [self applyFilters];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)promptLoaderFilter {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Loader" message:nil
+        preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray<NSString *> *loaders = @[@"Any", @"Fabric", @"Quilt", @"Forge", @"NeoForge"];
+    for (NSString *loader in loaders) {
+        BOOL isAny = [loader isEqualToString:@"Any"];
+        NSString *key = isAny ? nil : loader.lowercaseString;
+        NSString *current = self.filters[@"loader"];
+        NSString *title = [key isEqualToString:current] || (isAny && current == nil) ?
+            [NSString stringWithFormat:@"%@ (selected)", loader] : loader;
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            if (isAny) {
+                [self.filters removeObjectForKey:@"loader"];
+            } else {
+                self.filters[@"loader"] = key;
+            }
+            [self applyFilters];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    sheet.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)modeChanged:(UISegmentedControl *)sender {
@@ -166,10 +284,33 @@
     NSDictionary *item = self.list[indexPath.row];
     NSArray *mcNames = details[@"mcVersionNames"];
     NSArray *loadersList = details[@"versionLoaders"];
+    NSString *filterMc = [self.filters[@"mcVersion"] isKindOfClass:NSString.class] ? self.filters[@"mcVersion"] : nil;
+    NSString *filterLoader = [self.filters[@"loader"] isKindOfClass:NSString.class] ? self.filters[@"loader"] : nil;
 
     NSMutableArray<UIAction *> *menuItems = [[NSMutableArray alloc] init];
     [details[@"versionNames"] enumerateObjectsUsingBlock:
     ^(NSString *name, NSUInteger i, BOOL *stop) {
+        if (filterMc.length > 0) {
+            NSString *mcVersion = i < mcNames.count ? mcNames[i] : nil;
+            if (![mcVersion isKindOfClass:NSString.class] || ![mcVersion isEqualToString:filterMc]) {
+                return;
+            }
+        }
+        if (filterLoader.length > 0) {
+            id versionLoaders = i < loadersList.count ? loadersList[i] : nil;
+            BOOL matches = NO;
+            if ([versionLoaders isKindOfClass:NSArray.class]) {
+                for (NSString *item in (NSArray *)versionLoaders) {
+                    if ([item isKindOfClass:NSString.class] && [item.lowercaseString isEqualToString:filterLoader.lowercaseString]) {
+                        matches = YES;
+                        break;
+                    }
+                }
+            }
+            if (!matches) {
+                return;
+            }
+        }
         NSString *nameWithVersion = name;
         NSString *mcVersion = i < mcNames.count ? mcNames[i] : nil;
         if (mcVersion.length > 0 && ![name hasSuffix:mcVersion]) {
@@ -196,6 +337,11 @@
         }]];
     }];
 
+    if (menuItems.count == 0) {
+        showDialog(@"No matching versions", @"No version matches the current version and loader filters. Change or reset the filters and try again.");
+        return;
+    }
+
     self.currentMenu = [UIMenu menuWithTitle:@"" children:menuItems];
     UIContextMenuInteraction *interaction = [[UIContextMenuInteraction alloc] initWithDelegate:self];
     cell.detailTextLabel.interactions = @[interaction];
@@ -206,10 +352,6 @@
     [PLProfiles updateCurrent];
     NSDictionary *profiles = PLProfiles.current.profiles;
     NSArray<NSString *> *profileNames = [profiles.allKeys sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
-    if (profileNames.count == 0) {
-        showDialog(localize(@"Error", nil), @"Create a profile first, then install mods into it.");
-        return;
-    }
     NSString *selectedName = PLProfiles.current.selectedProfileName;
     UIAlertController *sheet = [UIAlertController
         alertControllerWithTitle:@"Install mod to profile"
@@ -224,6 +366,17 @@
             [self actionClose];
         }]];
     }
+    __weak ModpackInstallViewController *weakSelf = self;
+    [sheet addAction:[UIAlertAction actionWithTitle:@"New Fabric profile\u2026" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NewProfileViewController *vc = [NewProfileViewController new];
+        vc.suggestedName = item[@"title"];
+        vc.whenProfileCreated = ^(NSString *profileName) {
+            [weakSelf.modrinth installModFromDetail:item atIndex:index toProfile:profileName];
+            [weakSelf actionClose];
+        };
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+        [weakSelf presentViewController:nav animated:YES completion:nil];
+    }]];
     [sheet addAction:[UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.sourceView = sourceView ?: self.view;
     sheet.popoverPresentationController.sourceRect = sourceView ? sourceView.bounds : self.view.bounds;

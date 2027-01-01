@@ -15,6 +15,7 @@
 
 - (void)installModpackFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion;
 - (void)installModFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toProfile:(NSString *)profileName;
+- (void)installModFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toProfile:(NSString *)profileName replacingPath:(NSString *)replacePath;
 - (NSArray<NSDictionary *> *)resolveModFilesFromDetail:(NSDictionary *)detail atIndex:(NSUInteger)selectedVersion;
 - (void)downloader:(MinecraftResourceDownloadTask *)downloader submitDownloadTasksFromPackage:(NSString *)packagePath toPath:(NSString *)destPath;
 

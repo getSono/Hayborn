@@ -58,12 +58,19 @@
 }
 
 - (void)installModFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toProfile:(NSString *)profileName {
+    [self installModFromDetail:modDetail atIndex:selectedVersion toProfile:profileName replacingPath:nil];
+}
+
+- (void)installModFromDetail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toProfile:(NSString *)profileName replacingPath:(NSString *)replacePath {
     // Pass details to LauncherNavigationController
-    NSDictionary *userInfo = @{
+    NSMutableDictionary *userInfo = @{
         @"detail": modDetail,
         @"index": @(selectedVersion),
         @"profile": profileName ?: @""
-    };
+    }.mutableCopy;
+    if (replacePath.length > 0) {
+        userInfo[@"replacePath"] = replacePath;
+    }
     [NSNotificationCenter.defaultCenter
         postNotificationName:@"InstallMod"
         object:self userInfo:userInfo];

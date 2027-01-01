@@ -44,7 +44,7 @@
     self.hasDetail = YES;
     self.prefDetailVisible = self.navigationController == nil;
     
-    self.prefSections = @[@"general", @"video", @"control", @"java", @"debug"];
+    self.prefSections = @[@"general", @"video", @"control", @"java", @"debug", @"network"];
 
     self.rendererKeys = getRendererKeys(NO);
     self.rendererList = getRendererNames(NO);
@@ -400,6 +400,28 @@
                 @"hasDetail": @YES,
                 @"icon": @"textformat.abc.dottedunderline",
                 @"type": self.typeSwitch
+            }
+        ], @[
+            // Download and network settings
+            @{@"icon": @"wifi"},
+            @{@"key": @"wifi_only",
+                @"hasDetail": @YES,
+                @"icon": @"wifi.slash",
+                @"type": self.typeSwitch,
+                @"enableCondition": whenNotInGame
+            },
+            @{@"key": @"max_connections",
+                @"hasDetail": @YES,
+                @"icon": @"arrow.up.arrow.down",
+                @"type": self.typePickField,
+                @"pickKeys": @[@"1", @"2", @"4", @"8", @"16"],
+                @"pickList": @[
+                    @"1 (slowest)",
+                    @"2",
+                    @"4",
+                    @"8 (default)",
+                    @"16 (fastest)"
+                ]
             }
         ]
     ];

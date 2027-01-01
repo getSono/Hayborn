@@ -8,6 +8,7 @@
 #import "LauncherPreferences.h"
 #import "MinecraftResourceDownloadTask.h"
 #import "MinecraftResourceUtils.h"
+#import "ModUtils.h"
 #import "ios_uikit_bridge.h"
 #import "utils.h"
 
@@ -23,7 +24,9 @@
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
     configuration.timeoutIntervalForRequest = 86400;
     // Limit parallel connections so large downloads do not overload the device
-    configuration.HTTPMaximumConnectionsPerHost = 8;
+    NSInteger maxConnections = [getPrefObject(@"network.max_connections") intValue];
+    if (maxConnections < 1) maxConnections = 8;
+    configuration.HTTPMaximumConnectionsPerHost = maxConnections;
     //backgroundSessionConfigurationWithIdentifier:@"net.kdt.pojavlauncher.downloadtask"];
     self.manager = [[AFURLSessionManager alloc] initWithSessionConfiguration:configuration];
     self.fileList = [NSMutableArray new];
@@ -244,6 +247,7 @@
 
 - (void)downloadVersion:(NSDictionary *)version {
     [self prepareForDownload];
+    if (![self checkNetworkPolicy]) return;
     [self downloadVersionMetadata:version success:^{
         [self downloadAssetMetadataWithSuccess:^{
             NSArray *libTasks = [self downloadClientLibraries];
@@ -270,6 +274,7 @@
 
 - (void)downloadModpackFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion {
     [self prepareForDownload];
+    if (![self checkNetworkPolicy]) return;
 
     NSString *url = modDetail[@"versionUrls"][selectedVersion];
     NSUInteger size = [modDetail[@"versionSizes"][selectedVersion] unsignedLongLongValue];
@@ -287,6 +292,7 @@
 
 - (void)downloadModFromAPI:(ModpackAPI *)api detail:(NSDictionary *)modDetail atIndex:(NSUInteger)selectedVersion toPath:(NSString *)modsPath {
     [self prepareForDownload];
+    if (![self checkNetworkPolicy]) return;
 
     // Resolve the mod file and its required dependencies
     NSArray<NSDictionary *> *files = [api resolveModFilesFromDetail:modDetail atIndex:selectedVersion];
@@ -330,6 +336,15 @@
 }
 
 #pragma mark - Utilities
+
+// Respect the "Wi-Fi only downloads" setting
+- (BOOL)checkNetworkPolicy {
+    if (getPrefBool(@"network.wifi_only") && PLIsUsingCellular()) {
+        [self finishDownloadWithErrorString:@"Downloads are blocked on mobile data. Connect to Wi-Fi or turn off Wi-Fi only downloads in Settings."];
+        return NO;
+    }
+    return YES;
+}
 
 - (void)prepareForDownload {
     // Create a fake progress which is used to update completedUnitCount properly

@@ -8,7 +8,10 @@
 #import "LauncherPreferences.h"
 #import "LauncherPreferencesViewController.h"
 #import "LauncherProfilesViewController.h"
+#import "ModListViewController.h"
+#import "ModUtils.h"
 #import "PLProfiles.h"
+#import "SetupGuideViewController.h"
 #import "UIButton+AFNetworking.h"
 #import "UIImageView+AFNetworking.h"
 #import "UIKit+hook.h"
@@ -78,6 +81,29 @@
         [contentNavigationController performSelector:@selector(enterModInstaller)];
     }]];
     
+    [self.options addObject:
+     (id)[LauncherMenuCustomItem
+          title:localize(@"launcher.menu.mods", nil)
+          imageName:@"puzzlepiece.extension" action:^{
+        [PLProfiles updateCurrent];
+        NSString *selectedProfile = PLProfiles.current.selectedProfileName;
+        if (selectedProfile.length == 0) {
+            showDialog(@"Mods", @"Select a profile first.");
+            return;
+        }
+        ModListViewController *vc = [ModListViewController new];
+        vc.profileName = selectedProfile;
+        [contentNavigationController pushViewController:vc animated:YES];
+    }]];
+    [self.options addObject:
+     (id)[LauncherMenuCustomItem
+          title:localize(@"launcher.menu.setup_guide", nil)
+          imageName:@"checklist" action:^{
+        SetupGuideViewController *vc = [SetupGuideViewController new];
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+        [self presentViewController:nav animated:YES completion:nil];
+    }]];
+
     // TODO: Finish log-uploading service integration
     [self.options addObject:
      (id)[LauncherMenuCustomItem
@@ -100,6 +126,14 @@
         activityVC.popoverPresentationController.sourceView = titleView;
         activityVC.popoverPresentationController.sourceRect = titleView.bounds;
         [self presentViewController:activityVC animated:YES completion:nil];
+    }]];
+    [self.options addObject:
+     (id)[LauncherMenuCustomItem
+          title:localize(@"launcher.menu.copy_crash_log", nil)
+          imageName:@"doc.on.clipboard" action:^{
+        NSString *report = PLBuildCrashLogReport();
+        UIPasteboard.generalPasteboard.string = report;
+        showDialog(@"Crash log copied", @"The latest log and device info were copied to the clipboard.");
     }]];
     
     NSDateFormatter *dateFormatter = [[NSDateFormatter alloc] init];
@@ -162,6 +196,17 @@
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self restoreHighlightedSelection];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    static BOOL setupGuideShown = NO;
+    if (!setupGuideShown && !getenv("DEMO_LOCK") && !getPrefBool(@"internal.setup_done")) {
+        setupGuideShown = YES;
+        SetupGuideViewController *vc = [SetupGuideViewController new];
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+        [self presentViewController:nav animated:YES completion:nil];
+    }
 }
 
 - (UIBarButtonItem *)drawAccountButton {
