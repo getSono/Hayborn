@@ -1,26 +1,21 @@
-# Angel Aura Amethyst (iOS)
-[![Development build](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml)
-[![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
-[![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
+# Hayborn
 
+Hayborn is an iOS launcher for Minecraft: Java Edition. It runs the real Java game on iPhone and iPad. Hayborn is a fork of [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS).
 
+## What Hayborn can do
 
-## Introduction
-Amethyst is a Minecraft: Java Edition launcher for Android, iOS, and iPadOS, based off of zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
-* Supports most versions of Minecraft: Java Edition, from the very first beta to the newest snapshots.
-* Supports Forge, Fabric, OptiFine, and Quilt for you to customize the experience with supported mods.
-* Includes customizable on-screen controls, keyboard and mouse support, and game controller support.
-* Optimized for jailbroken and TrollStore devices to enable better capabilities.
-* Microsoft account and demo mode support for logging into Minecraft.
-* ...and much more!
+- Run most Minecraft: Java Edition versions, from the first beta to the newest snapshots.
+- Install Forge, Fabric, OptiFine and Quilt, and use their mods.
+- Show on-screen touch controls that you can change. Keyboard, mouse and game controllers also work.
+- Use Microsoft accounts and demo mode to log in.
+- Work best on jailbroken and TrollStore devices, where it can use more memory and enable JIT.
 
-This repository contains the code for our iOS and iPadOS port of Amethyst. Looking for [Android?](https://github.com/AngelAuraMC/Amethyst-Android)
+Hayborn supports iOS and iPadOS only. It does not run on Android, tvOS, visionOS or Mac.
 
-## Getting started with Amethyst
-The [Amethyst wiki](https://wiki.angelauramc.dev/wiki/getting_started/INSTALL.html#ios) has extensive documentation on how to install, set up, and play! For those who wish to install quickly, here's the basics:
+## Device support
 
-### Requirements
-At the minimum, you'll need one of the following devices on **iOS 14.0** and later:
+You need iOS 14.0 or newer. These devices can run Hayborn:
+
 - iPhone 6s and later
 - iPad (5th generation) and later
 - iPad Air (2nd generation) and later
@@ -28,80 +23,93 @@ At the minimum, you'll need one of the following devices on **iOS 14.0** and lat
 - iPad Pro (all models)
 - iPod touch (7th generation)
 
-However, we recommend one of the following devices on **iOS 14.0** and later:
-- iPhone XS and later, excluding iPhone XR and iPhone SE (2nd generation)
+For a smoother game, use one of these devices with iOS 14.0 or newer:
+
+- iPhone XS and later (not iPhone XR or iPhone SE 2nd generation)
 - iPad (10th generation) and later
 - iPad Air (4th generation) and later
 - iPad mini (6th generation) and later
-- iPad Pro (all models, except for 9.7-inch)
+- iPad Pro (all models except the 9.7-inch model)
 
-Recommended devices provide a smoother and more enjoyable gameplay experience compared to other supported devices.
-- iOS 17.x and iOS 18.x is supported. However, a computer is required. For more information, please check out [the official wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit)
+## Install
 
-### Setting up to sideload
-Amethyst can be sideloaded in many ways. Our recommended solution is to install [TrollStore](https://github.com/opa334/TrollStore) if your iOS version supports it. Installing with TrollStore allows you to permanently sign the application, automatically enable JIT, and increase memory limits.
+The easiest way is [TrollStore](https://github.com/opa334/TrollStore). With TrollStore, the app stays signed for good, JIT turns on by itself, and the memory limit is higher.
 
-If you cannot, [AltStore](https://altstore.io) and [SideStore](https://sidestore.io) are your next best options.
-- Signing services that do not use your UDID (and use distribution certificates) are not supported, as Amethyst requires capabilities they do not allow. However, if you do managed to gain access to a Development certificate, due to it having the necessary entitlement (being com.apple.security.get-task-allow) to attach a debugger to the running process (enabling JIT), you may use a Development certificate.
-  
-- Only install sideloading software and Amethyst from trusted sources. We are not responsible for any harm caused by using unofficial software.
-- Jailbreaks also benefit from permenant signing, autoJIT, and increased memory limits. However, we do not recommend them on devices intended for regular use.
+If your iOS version does not support TrollStore, use [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). Hayborn needs a development certificate or a jailbreak. It does not work with signing services that use distribution certificates, because Hayborn needs entitlements those services do not give.
 
-### Installing Amethyst
-#### Release build (TrollStore)
-1. Download an IPA of Amethyst in [Releases](https://github.com/AngelAuraMC/Amethyst-iOS/releases).
-2. Open the package in TrollStore using the share menu.
+Only download Hayborn from the [Releases](https://github.com/getSono/Hayborn/releases) page of this repository. Builds from other places may harm your device. Hayborn is not responsible for that.
 
-#### Release build (AltStore/SideStore trusted source)
-These builds will be available soon, stay tuned.
+### Release build
 
-#### Nightly builds
-*These builds can contain game-breaking bugs. Use with caution.*
-1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/AngelAuraMC/Amethyst-iOS/actions).
-2. Open the downloaded IPA in your sideloading app to install.
+1. Download the latest `.ipa` file from [Releases](https://github.com/getSono/Hayborn/releases).
+2. Share the file to TrollStore, AltStore or SideStore and install it.
+3. On TrollStore, you can also open the `.tipa` file.
 
-#### Nightly builds (AltStore/SideStore trusted sources)
-These builds will be available soon, stay tuned.
+### Development build
 
-### Enabling JIT
-Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable speeds for the end user. JIT is not supported on iOS without the application being debugged, so workarounds are required to enable it. You can use this chart to determine the best solution for you and your setup.
-| Application         | AltStore | SideStore | StikDebug | TrollStore | Jitterbug          | Jailbroken |
-|---------------------|----------|-----------|-----------|------------|--------------------|------------|
-| Requires ext-device | Yes      | Yes (#)   | Yes (#)   | No         | If VPN unavailable | No         |
-| Requires Wi-Fi      | Yes      | Yes (#)   | Yes (#)   | No         | Yes                | No         |
-| Auto enabled        | Yes (*)  | No        | Yes       | Yes        | No                 | Yes        |
+Development builds can have serious bugs. Use them only for testing.
 
-(*) AltServer running on the local network is required.
-(#) Only the first time.
+1. Open the [Actions](https://github.com/getSono/Hayborn/actions) tab.
+2. Download the newest successful build.
+3. Install the `.ipa` file with your sideloading app.
 
-## Contributors
-Amethyst is amazing, and surprisingly stable, and it wouldn't be this way without the commmunity that helped and contribute to the project! Some notable names:
+## JIT
 
-@crystall1nedev - Project manager, iOS port developer  
-@khanhduytran0 - iOS port developer  
-@artdeell  
-@Mathius-Boulay  
-@zhuowei  
-@jkcoxson   
-@Diatrus 
+Minecraft runs on Java. Java needs just-in-time compilation (JIT) to run at a usable speed. iOS does not allow JIT in a normal app, so one of these tools must enable it for Hayborn:
 
-## Third party components and their licenses
-- [Caciocavallo](https://github.com/PojavLauncherTeam/caciocavallo): [GNU GPLv2 License](https://github.com/PojavLauncherTeam/caciocavallo/blob/master/LICENSE).
-- [jsr305](https://code.google.com/p/jsr-305): [3-Clause BSD License](http://opensource.org/licenses/BSD-3-Clause).
-- [Boardwalk](https://github.com/zhuowei/Boardwalk): [Apache 2.0 License](https://github.com/zhuowei/Boardwalk/blob/master/LICENSE) 
-- [GL4ES](https://github.com/ptitSeb/gl4es) by @lunixbochs @ptitSeb: [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE).
-- [Mesa 3D Graphics Library](https://gitlab.freedesktop.org/mesa/mesa): [MIT License](https://docs.mesa3d.org/license.html).
-- [MetalANGLE](https://github.com/khanhduytran0/metalangle) by @kakashidinho and ANGLE team: [BSD 2.0 License](https://github.com/kakashidinho/metalangle/blob/master/LICENSE).
-- [MoltenVK](https://github.com/KhronosGroup/MoltenVK): [Apache 2.0 License](https://github.com/KhronosGroup/MoltenVK/blob/master/LICENSE).
-- [openal-soft](https://github.com/kcat/openal-soft): [LGPLv2 License](https://github.com/kcat/openal-soft/blob/master/COPYING).
-- [Azul Zulu JDK](https://www.azul.com/downloads/?package=jdk): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html).
-- [LWJGL3](https://github.com/PojavLauncherTeam/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md).
-- [LWJGLX](https://github.com/PojavLauncherTeam/lwjglx) (LWJGL2 API compatibility layer for LWJGL3): unknown license.
-- [DBNumberedSlider](https://github.com/khanhduytran0/DBNumberedSlider): [Apache 2.0 License](https://github.com/immago/DBNumberedSlider/blob/master/LICENSE)
-- [fishhook](https://github.com/khanhduytran0/fishhook): [BSD-3 License](https://github.com/facebook/fishhook/blob/main/LICENSE).
-- [shaderc](https://github.com/khanhduytran0/shaderc) (used by Vulkan rendering mods): [Apache 2.0 License](https://github.com/google/shaderc/blob/main/LICENSE).
-- [NRFileManager](https://github.com/mozilla-mobile/firefox-ios/tree/b2f89ac40835c5988a1a3eb642982544e00f0f90/ThirdParty/NRFileManager): [MPL-2.0 License](https://www.mozilla.org/en-US/MPL/2.0)
+| App | AltStore | SideStore | StikDebug | TrollStore | Jitterbug | Jailbroken |
+|---|---|---|---|---|---|---|
+| Needs an extra device | Yes | Yes (first time only) | Yes (first time only) | No | Only if VPN fails | No |
+| Needs Wi-Fi | Yes | Yes (first time only) | Yes (first time only) | No | Yes | No |
+| Turns JIT on by itself | Yes, with AltServer on the local network | No | Yes | Yes | No | Yes |
+
+For more help, see the [upstream Amethyst wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit).
+
+## Build from source
+
+Hayborn builds on macOS, or on Linux with the needed tools. Run `make` to build the app, then `make package` to make the `.ipa`.
+
+| Command | What it does |
+|---|---|
+| `make` | Build the whole app |
+| `make native` | Build the native iOS part |
+| `make java` | Build the Java part |
+| `make jre` | Download the Java runtimes for iOS |
+| `make assets` | Compile the icon and asset catalog |
+| `make payload` | Build `Payload/Hayborn.app` |
+| `make package` | Make the `.ipa` files |
+| `make dsym` | Make debug symbols |
+| `make deploy` | Copy the app to a jailbroken device |
+| `make clean` | Remove all build output |
+
+The GitHub workflows build Hayborn for iOS only.
+
+## Where Hayborn comes from
+
+Hayborn is a fork of [AngelAuraMC/Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS), which is based on zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk). This repository does not list the people behind those projects. Please see their repositories for that.
+
+Some parts still use files from the upstream Amethyst project: the Java runtime downloads, the wiki pages and the changelog feed. Hayborn will use its own files when they exist.
+
+## Licenses
+
+Hayborn is released under the GNU GPLv3. See [LICENSE](LICENSE). It uses these third-party components:
+
+- [Caciocavallo](https://github.com/PojavLauncherTeam/caciocavallo): GNU GPLv2
+- [Boardwalk](https://github.com/zhuowei/Boardwalk): Apache 2.0
+- [jsr305](https://code.google.com/p/jsr-305): 3-Clause BSD
+- [GL4ES](https://github.com/ptitSeb/gl4es): MIT
+- [Mesa 3D](https://gitlab.freedesktop.org/mesa/mesa): MIT
+- [MetalANGLE](https://github.com/khanhduytran0/metalangle): BSD 2.0
+- [MoltenVK](https://github.com/KhronosGroup/MoltenVK): Apache 2.0
+- [openal-soft](https://github.com/kcat/openal-soft): LGPLv2
+- [Azul Zulu JDK](https://www.azul.com/downloads/?package=jdk): GNU GPLv2
+- [LWJGL3](https://github.com/PojavLauncherTeam/lwjgl3): BSD-3
+- [LWJGLX](https://github.com/PojavLauncherTeam/lwjglx): unknown license
+- [DBNumberedSlider](https://github.com/khanhduytran0/DBNumberedSlider): Apache 2.0
+- [fishhook](https://github.com/khanhduytran0/fishhook): BSD-3
+- [shaderc](https://github.com/khanhduytran0/shaderc): Apache 2.0
+- [NRFileManager](https://github.com/mozilla-mobile/firefox-ios/tree/b2f89ac40835c5988a1a3eb642982544e00f0f90/ThirdParty/NRFileManager): MPL-2.0
 - [AltKit](https://github.com/rileytestut/AltKit)
-- [UnzipKit](https://github.com/abbeycode/UnzipKit): [BSD-2 License](https://github.com/abbeycode/UnzipKit/blob/master/LICENSE).
-- [DyldDeNeuralyzer](https://github.com/xpn/DyldDeNeuralyzer): bypasses Library Validation for loading external runtime
-- Thanks to [MCHeads](https://mc-heads.net) for providing Minecraft avatars.
+- [UnzipKit](https://github.com/abbeycode/UnzipKit): BSD-2
+- [DyldDeNeuralyzer](https://github.com/xpn/DyldDeNeuralyzer)
+- Minecraft avatars from [MCHeads](https://mc-heads.net)
